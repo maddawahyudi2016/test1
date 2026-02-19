@@ -1,0 +1,155 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// Contact - menyimpan kontak WhatsApp
+model Contact {
+  id            String   @id @default(cuid())
+  phoneNumber   String   @unique // nomor WhatsApp (format: 628xxx)
+  name          String?  // nama dari profil WhatsApp
+  pushname      String?  // nama push dari WhatsApp
+  isGroup       Boolean  @default(false) // apakah ini grup
+  profilePicUrl String?  // URL foto profil
+  lastSeen      DateTime?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  
+  // Relations
+  chatHistories ChatHistory[]
+  chatLogs      ChatLog[]
+  gameScores    GameScore[]
+}
+
+// ChatHistory - menyimpan history chat untuk AI memory
+model ChatHistory {
+  id        String   @id @default(cuid())
+  contactId String
+  role      String   // "user" atau "assistant"
+  content   String   // isi pesan
+  chatType  String   // "private" atau "group"
+  groupId   String?  // ID grup jika chat di grup
+  createdAt DateTime @default(now())
+  
+  // Relations
+  contact   Contact  @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  
+  @@index([contactId])
+  @@index([createdAt])
+}
+
+// ChatLog - menyimpan log semua aktivitas bot
+model ChatLog {
+  id           String   @id @default(cuid())
+  contactId    String?
+  chatId       String   // ID chat WhatsApp
+  chatType     String   // "private" atau "group"
+  groupName    String?  // nama grup jika di grup
+  senderNumber String?  // nomor pengirim
+  senderName   String?  // nama pengirim
+  message      String   // pesan yang diterima
+  response     String?  // respons bot
+  command      String?  // command yang digunakan (jika ada)
+  status       String   // "success", "error", "pending"
+  errorMessage String?  // pesan error jika ada
+  createdAt    DateTime @default(now())
+  
+  // Relations
+  contact      Contact? @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  
+  @@index([createdAt])
+  @@index([chatId])
+  @@index([senderNumber])
+}
+
+// BotSettings - menyimpan pengaturan bot
+model BotSetting {
+  id          String   @id @default(cuid())
+  key         String   @unique
+  value       String
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+// GroupMember - menyimpan member grup untuk mention
+model GroupMember {
+  id          String   @id @default(cuid())
+  groupId     String   // ID grup WhatsApp
+  memberId    String   // ID member WhatsApp
+  phoneNumber String?  // nomor member
+  name        String?  // nama member
+  isAdmin     Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  @@unique([groupId, memberId])
+  @@index([groupId])
+}
+
+// CommandLog - menyimpan log command yang digunakan
+model CommandLog {
+  id           String   @id @default(cuid())
+  command      String   // command yang digunakan
+  senderNumber String?  // nomor pengirim
+  senderName   String?  // nama pengirim
+  chatId       String?  // ID chat
+  chatType     String?  // "private" atau "group"
+  response     String?  // respons
+  createdAt    DateTime @default(now())
+  
+  @@index([command])
+  @@index([createdAt])
+}
+
+// GameScore - menyimpan skor game per user per grup
+model GameScore {
+  id           String   @id @default(cuid())
+  groupId      String   // ID grup WhatsApp
+  userId       String   // ID user WhatsApp (nomor)
+  contactId    String   // relasi ke Contact
+  playerName   String   // nama player untuk display
+  totalScore   Int      @default(0) // total skor
+  tebakkata    Int      @default(0) // skor tebak kata
+  caklontong   Int      @default(0) // skor cak lontong
+  tebakgambar  Int      @default(0) // skor tebak gambar
+  quiz         Int      @default(0) // skor quiz
+  gamesPlayed  Int      @default(0) // total game dimainkan
+  gamesWon     Int      @default(0) // total game menang
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  
+  // Relations
+  contact      Contact  @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  
+  @@unique([groupId, userId])
+  @@index([groupId])
+  @@index([totalScore])
+}
+
+// GameSession - menyimpan sesi game yang sedang berlangsung
+model GameSession {
+  id           String   @id @default(cuid())
+  groupId      String   // ID grup WhatsApp
+  gameType     String   // "tebakkata", "caklontong", "tebakgambar", "quiz"
+  question     String   // pertanyaan
+  answer       String   // jawaban benar
+  hint         String?  // hint untuk bantuan
+  imageUrl     String?  // URL gambar untuk tebak gambar
+  options      String?  // pilihan ganda untuk quiz (JSON string)
+  createdBy    String   // nomor user yang memulai game
+  createdAt    DateTime @default(now())
+  expiresAt    DateTime // waktu expired
+  isActive     Boolean  @default(true)
+  
+  @@unique([groupId, gameType, isActive])
+  @@index([groupId])
+  @@index([expiresAt])
+}

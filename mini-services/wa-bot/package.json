@@ -1,0 +1,16 @@
+{
+  "name": "wa-bot-service",
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "bun --hot index.ts"
+  },
+  "dependencies": {
+    "whatsapp-web.js": "^1.26.0",
+    "qrcode-terminal": "^0.12.0",
+    "socket.io": "^4.8.1",
+    "z-ai-web-dev-sdk": "^0.0.16",
+    "prisma": "^6.19.2",
+    "@prisma/client": "^6.19.2"
+  }
+}
